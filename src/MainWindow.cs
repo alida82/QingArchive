@@ -92,12 +92,6 @@ namespace QingArchive {
                 catch (Exception ex) { status.Text="右键菜单更新失败："+ex.Message; }
                 if (arguments.Length==1) await OpenArchive(arguments[0]);
                 else if(arguments.Length==2 && arguments[0]=="--create") CreateFrom(new[]{arguments[1]});
-                else if(arguments.Length==2 && (arguments[0]=="--here" || arguments[0]=="--named-folder")) {
-                    await OpenArchive(arguments[1]);
-                    if(archive==null) return;
-                    if(arguments[0]=="--named-folder") await ExtractToNamedFolder();
-                    else await ExtractTo(Path.GetDirectoryName(archive),null);
-                }
             };
             UpdateButtons();
         }
@@ -191,18 +185,26 @@ namespace QingArchive {
             });
         }
         async Task ExtractToNamedFolder() {
-            var name=Path.GetFileNameWithoutExtension(archive);
-            if (name.Length==0 || name.EndsWith(".") || name.EndsWith(" ")) {
-                ShowError(new IOException("压缩包名称无法直接用作文件夹名，请使用“全部解压…”选择目录。"));
-                return;
-            }
-            await ExtractTo(Path.Combine(Path.GetDirectoryName(archive),name),null);
+            try { await ExtractTo(ArchiveJobs.NamedExtractionFolder(archive),null); }
+            catch (IOException ex) { ShowError(ex); }
         }
     }
     internal static class Program {
-        [STAThread] static void Main(string[] args) {
+        [STAThread] static int Main(string[] args) {
             Application.EnableVisualStyles(); Application.SetCompatibleTextRenderingDefault(false);
+            if (args.Length==2 && (args[0]=="--here" || args[0]=="--named-folder")) {
+                try {
+                    var archive=Path.GetFullPath(args[1]);
+                    var folder=args[0]=="--here" ? Path.GetDirectoryName(archive) : ArchiveJobs.NamedExtractionFolder(archive);
+                    Task.Run(()=>ArchiveJobs.Extract(archive,folder,null)).GetAwaiter().GetResult();
+                    return 0;
+                } catch (Exception ex) {
+                    MessageBox.Show(ex.Message,"轻档 · 解压失败",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+                    return 1;
+                }
+            }
             Application.Run(new MainWindow(args));
+            return 0;
         }
     }
 }

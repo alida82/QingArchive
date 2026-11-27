@@ -18,6 +18,12 @@ namespace QingArchive {
         internal static bool Supported(string path) {
             return new[]{".zip",".7z",".rar"}.Contains(Path.GetExtension(path), Names);
         }
+        internal static string NamedExtractionFolder(string archive) {
+            var name=Path.GetFileNameWithoutExtension(archive);
+            if (name.Length==0 || name.EndsWith(".") || name.EndsWith(" "))
+                throw new IOException("压缩包名称无法直接用作文件夹名，请打开压缩包，使用“全部解压…”选择目录。");
+            return Path.Combine(Path.GetDirectoryName(archive),name);
+        }
         internal static void Create(string[] sources, string output) {
             var inputs=sources.Select(Path.GetFullPath).Distinct(Names).ToArray();
             if (inputs.Length==0) throw new IOException("请选择要压缩的文件或文件夹。");
